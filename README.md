@@ -77,7 +77,9 @@ Extraction accuracy can vary depending on invoice quality and layout. Human veri
 
 ## 8. AI Assistance
 
-ChatGPT was used to help understand JavaScript, PDF.js, OCR, Gemini integration, debugging and documentation. The application was tested manually using sample invoices.
+The project was developed by implementing and testing the invoice upload, OCR, Gemini AI extraction and human review workflow.
+
+AI-assisted tools were used for technical guidance and troubleshooting during development. The application was tested using sample invoices, and its output was manually reviewed.
 
 ## 9. Future Improvements
 
