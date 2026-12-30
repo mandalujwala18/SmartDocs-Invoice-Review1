@@ -1,115 +1,93 @@
+# SmartDocs – AI Invoice Extraction and Human Review
 
-# SmartDocs: Invoice Review Prototype
+## 1. Project Overview
 
-## 1. The problem, in my words
+SmartDocs is an invoice extraction and human review dashboard designed to help users process supplier invoices, extract important information, identify possible duplicates, and review invoice details before approval.
 
-City council clerks receive supplier invoices in different formats. Manually checking every invoice takes time and can lead to errors, duplicate payments and incorrect records.
+## 2. Technologies Used
 
-SmartDocs is a simple invoice review dashboard designed to help clerks upload supplier invoices, extract basic information, identify possible duplicates and review invoices before approval.
+- HTML, CSS and JavaScript
+- Node.js and Express
+- Google Gemini AI
+- PDF.js
+- Tesseract.js OCR
+- Browser localStorage
 
-## 2. Questions I asked (and the answers), and questions I'd still ask
+## 3. Features
 
-### Questions considered
+1. Upload PDF and image invoices.
+2. Extract text from PDFs using PDF.js.
+3. Use OCR for scanned PDFs and images.
+4. Use Google Gemini AI to extract invoice information.
+5. Extract vendor, invoice number, dates, total amount and line items.
+6. Display extracted line items in a table.
+7. Edit and save invoice details.
+8. Detect possible duplicate invoices.
+9. Warn when line-item totals do not match the invoice subtotal.
+10. Approve or reject invoices.
+11. Display invoice counts and statuses.
 
-- Should duplicate invoices be identified? Yes.
-- Should duplicate invoices be approved automatically? No.
-- Should a human review invoice information before approval? Yes.
-- Should uncertain or missing information be checked manually? Yes.
-- Should scanned invoices be supported? Yes, but OCR is needed.
+## 4. Project Setup
 
-### Questions I'd still ask
+### Requirements
+- Node.js 18 or later
+- Google Gemini API key
 
-- What invoice formats are commonly received?
-- Which fields are mandatory for approval?
-- What level of extraction accuracy is acceptable?
-- What should happen when an invoice contains missing or incorrect information?
-- Who is authorized to approve or reject invoices?
+### Installation
 
-## 3. Assumptions I made
+1. Clone or download this repository.
+2. Open the project folder in a terminal.
+3. Install dependencies:
 
-- Invoices can be uploaded as PDF or image files.
-- Basic invoice details can be extracted from text-based PDFs.
-- Extracted information must be verified by a human.
-- Invoices with matching vendor names and invoice numbers are treated as possible duplicates.
-- Duplicate invoices should be blocked from approval.
-- This project is a prototype and not a production payment system.
+`npm install`
 
-## 4. What I built and how to run it
+4. Create your environment file:
 
-I developed a browser-based invoice review dashboard using HTML, CSS and JavaScript.
+`Copy-Item .env.example .env`
 
-### Technologies used
+5. Add your Gemini API key to `.env`:
 
-- HTML – application structure.
-- CSS – user interface and styling.
-- JavaScript – application functionality.
-- PDF.js – reading text from PDF documents.
-- Browser localStorage – storing invoice records in the browser.
+`GEMINI_API_KEY=your_actual_api_key`
 
-### Features implemented
+`PORT=3000`
 
-1. Upload supplier invoices in PDF and supported image formats.
-2. Read text from text-based PDFs using PDF.js.
-3. Extract basic invoice information using JavaScript text patterns.
-4. Display extracted information for human review.
-5. Edit and save invoice details.
-6. Identify possible duplicate invoices.
-7. Block approval when a possible duplicate is detected.
-8. Approve or reject invoices.
-9. Display invoice counts and statuses on the dashboard.
+6. Start the backend:
 
-### How to run the project
+`npm start`
 
-1. Download or clone the project repository.
-2. Open the project folder.
-3. Open `index.html` in Google Chrome.
-4. Click Choose Invoice.
-5. Select a PDF invoice.
-6. Review the extracted details.
-7. Save changes or approve/reject the invoice.
+7. Keep the backend running and open `index.html` in Google Chrome.
 
-## 5. How I checked it works
+## 5. Human Review
 
-I performed initial tests using sample supplier invoices.
+Extracted information must be checked against the original invoice. Missing information, duplicate invoices and subtotal mismatches require manual verification before approval.
 
-| Test | Expected result | Result |
-|---|---|---|
-| Upload a PDF invoice | Invoice should be added | Passed |
-| Extract basic details | Details should appear in review section | Passed |
-| Upload the same invoice again | Possible duplicate should be detected | Passed |
-| Approve a duplicate | Approval should be blocked | Passed |
-| Approve a different invoice | Invoice should be marked approved | Passed |
+## 6. Testing
 
-Further testing with at least five different invoices, including messy and difficult documents, is still required.
+The application was tested with sample supplier invoices. Testing included PDF upload, OCR, Gemini extraction, line-item display and subtotal mismatch warnings.
 
-## 6. How I used AI tools
+Extraction accuracy can vary depending on invoice quality and layout. Human verification is important.
 
-I developed this project as a hands-on learning and implementation exercise.
+## 7. Known Limitations
 
-- I planned the application workflow based on the challenge requirements.
-- I created and tested the invoice review dashboard.
-- I implemented the invoice upload, review, editing, duplicate detection and approval workflow with coding assistance.
-- I used ChatGPT to understand PDF.js integration, troubleshoot JavaScript errors and improve my code.
-- I tested the application using sample invoices and checked the results manually.
-- I used AI assistance to prepare project documentation and understand technical concepts.
+- Extraction may miss or misread invoice fields and line items.
+- Subtotal mismatches require manual investigation.
+- Invoice records are stored in browser localStorage.
+- The prototype does not include user authentication or a production database.
+- Gemini API access requires a valid API key and may occasionally be unavailable.
 
-I reviewed the application behaviour and tested the features before documenting them.
+## 8. AI Assistance
 
-**Current limitation:** The application uses PDF.js and JavaScript pattern matching for basic PDF text extraction. It does not yet use AI-based extraction or OCR.
+ChatGPT was used to help understand JavaScript, PDF.js, OCR, Gemini integration, debugging and documentation. The application was tested manually using sample invoices.
 
-## 7. What I'd do next with more time
+## 9. Future Improvements
 
-- Add OCR support for scanned invoices.
-- Improve extraction accuracy for different invoice layouts.
-- Explore AI-based invoice information extraction.
-- Extract invoice line items and quantities.
-- Add confidence scores for extracted fields.
-- Improve error handling and validation.
-- Add secure backend storage and authentication.
-- Perform extensive testing with different invoice formats.
+- Improve extraction accuracy.
+- Add confidence scores.
+- Support more invoice layouts.
+- Add secure database storage.
+- Add user authentication.
+- Perform more extensive testing.
 
-## 8. Demo
+## 10. Demo
 
-Demo video link: To be added.
-
-A 3–5 minute demonstration video will show invoice uploading, extraction, duplicate detection, human review and approval.
+Demo recording: To be added.
