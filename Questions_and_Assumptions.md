@@ -18,8 +18,8 @@
 4. Duplicate invoices should not be approved automatically.
 5. Extracted information can be edited by the clerk before approval.
 6. The prototype stores invoice records in the browser's local storage.
-7. PDF text extraction uses PDF.js and basic pattern matching.
-8. Scanned PDFs and images may require manual data entry because OCR is not implemented.
+7. PDF text is read using PDF.js, OCR is performed using Tesseract.js, and Gemini AI extracts structured invoice information.
+8. OCR and AI extraction can make mistakes, so all extracted information must be checked by a human.
 9. This is a demonstration prototype, not a production-ready financial system.
 
 ## Important limitation
