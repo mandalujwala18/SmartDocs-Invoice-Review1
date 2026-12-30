@@ -91,5 +91,5 @@ AI-assisted tools were used for technical guidance and troubleshooting during de
 - Perform more extensive testing.
 
 ## 10. Demo
-
-Demo recording: To be added.
+## Demo
+[Watch SmartDocs Demonstration](https://drive.google.com/file/d/1s08C5eOpRQtmEgj5P7MNqQluf6EIQGXO/view?usp=sharing)
