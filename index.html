@@ -1,0 +1,897 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartDocs - Invoice Review</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f4f6fa;
+  color: #202b3c;
+}
+header {
+  background: #172b4d;
+  color: white;
+  padding: 22px 7%;
+}
+header h1 { margin: 0; font-size: 26px; }
+header p { margin: 7px 0 0; color: #cbd5e1; }
+main { max-width: 1100px; margin: 30px auto; padding: 0 20px; }
+h2 { font-size: 20px; }
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+  margin-bottom: 24px;
+}
+.stat, .panel {
+  background: white;
+  padding: 20px;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px #172b4d12;
+}
+.stat strong { display: block; font-size: 27px; margin-top: 8px; }
+.upload {
+  border: 2px dashed #8ba1bd;
+  border-radius: 10px;
+  padding: 28px;
+  text-align: center;
+  background: #f9fbff;
+}
+button, .upload label {
+  border: 0;
+  padding: 11px 17px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: bold;
+}
+.upload label, .primary { background: #2459a6; color: white; }
+.secondary { background: #e7edf5; color: #20334e; }
+.success { background: #16834a; color: white; }
+.danger { background: #b83232; color: white; }
+input[type=file] { display: none; }
+small { color: #68778b; }
+table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+th, td { padding: 13px 10px; text-align: left; border-bottom: 1px solid #e7ebf0; }
+th { color: #64748b; font-size: 13px; }
+.status { padding: 5px 9px; border-radius: 20px; font-size: 12px; }
+.review { background: #fff0cf; color: #875600; }
+.approved { background: #d9f5e5; color: #146c3b; }
+.duplicate { background: #ffe0e0; color: #a12323; }
+.rejected { background: #e2e8f0; color: #475569; }
+#details { margin-top: 22px; display: none; }
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.fields label { display: block; font-size: 13px; color: #59677a; }
+.fields input {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  margin-top: 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+}
+.actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+.note {
+  background: #fff7df;
+  border-left: 4px solid #d69b20;
+  padding: 12px;
+  margin-top: 16px;
+  font-size: 13px;
+}
+.empty { text-align: center; padding: 25px; color: #718096; }
+@media(max-width:650px) {
+  .stats { grid-template-columns: 1fr; }
+  .fields { grid-template-columns: 1fr; }
+  table { font-size: 12px; }
+  th, td { padding: 9px 5px; }
+}
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+</script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+</head>
+<body>
+<header>
+  <h1>SmartDocs</h1>
+  <p>Invoice extraction and human review dashboard</p>
+</header>
+
+<main>
+  <div class="stats">
+    <div class="stat">Total invoices<strong id="total">0</strong></div>
+    <div class="stat">Needs review<strong id="pending">0</strong></div>
+    <div class="stat">Approved<strong id="approved">0</strong></div>
+  </div>
+
+  <section class="panel">
+    <h2>Upload supplier invoice</h2>
+    <div class="upload">
+      <p>Select an invoice PDF or image from your computer.</p>
+      <label for="invoiceFile">Choose invoice</label>
+      <input id="invoiceFile" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp">
+      <p><small>Supported: PDF, PNG, JPG, JPEG and WEBP</small></p>
+      <p id="uploadMessage"></p>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-top:22px">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+  <h2>Invoice records</h2>
+  <button class="danger" onclick="clearAllInvoices()">Clear All Invoices</button>
+</div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>File</th>
+            <th>Vendor</th>
+            <th>Invoice number</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="invoiceRows">
+          <tr><td colspan="6" class="empty">No invoices uploaded yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" id="details">
+    <h2>Invoice details and human review</h2>
+    <div class="fields">
+      <label>Vendor name<input id="vendor"></label>
+      <label>Invoice number<input id="number"></label>
+      <label>Invoice date<input id="date" type="date"></label>
+      <label>Due date<input id="dueDate" type="date"></label>
+      <label>Total amount<input id="amount" type="number" step="0.01"></label>
+      <div style="margin-top: 20px;">
+  <h3>Extracted Line Items</h3>
+  <div id="lineItemsContainer">
+    No line items extracted yet.
+  </div>
+</div>
+    </div>
+    <div class="note" id="reviewNote">
+      Demo extraction: these values are sample placeholders. Verify them against the original invoice before approval.
+    </div>
+    <div class="actions">
+      <button class="success" onclick="approveInvoice()">Approve invoice</button>
+      <button class="secondary" onclick="saveInvoice()">Save changes</button>
+      <button class="danger" onclick="rejectInvoice()">Reject invoice</button>
+    </div>
+  </section>
+</main>
+
+<script>
+let invoices = [];
+
+try {
+  const savedInvoices = JSON.parse(
+    localStorage.getItem("smartdocsInvoices") || "[]"
+  );
+
+  invoices = Array.isArray(savedInvoices) ? savedInvoices : [];
+} catch (error) {
+  console.error("Error loading saved invoices:", error);
+  invoices = [];
+}
+
+let selectedId = null;
+
+function saveData() {
+  try {
+    localStorage.setItem("smartdocsInvoices", JSON.stringify(invoices));
+    return true;
+  } catch (error) {
+    console.error("Error saving invoices:", error);
+    alert("Unable to save invoices. Browser storage may be full.");
+    return false;
+  }
+}
+
+function render() {
+  document.getElementById("total").textContent = invoices.length;
+  document.getElementById("pending").textContent =
+    invoices.filter(x => x.status !== "Approved" && x.status !== "Rejected").length;
+  document.getElementById("approved").textContent =
+    invoices.filter(x => x.status === "Approved").length;
+
+  const rows = document.getElementById("invoiceRows");
+
+  if (!invoices.length) {
+    rows.innerHTML = '<tr><td colspan="6" class="empty">No invoices uploaded yet.</td></tr>';
+    return;
+  }
+
+  rows.innerHTML = invoices.map((item, index) => {
+   let duplicate = hasValidInvoiceIdentity(item) &&
+  invoices.slice(0, index).some(other =>
+    other.status !== "Rejected" &&
+    hasValidInvoiceIdentity(other) &&
+       other.vendor.trim().replace(/\s+/g, " ").toLowerCase() ===
+    item.vendor.trim().replace(/\s+/g, " ").toLowerCase() &&
+    other.number.trim().replace(/\s+/g, " ").toLowerCase() ===
+    item.number.trim().replace(/\s+/g, " ").toLowerCase()
+  );
+let status = item.status === "Rejected"
+  ? "Rejected"
+  : duplicate ? "Duplicate" : item.status;
+
+let className = status === "Rejected" ? "rejected" :
+  status === "Duplicate" ? "duplicate" :
+  status === "Approved" ? "approved" : "review";
+    return `<tr>
+      <td>${escapeText(item.fileName)}</td>
+      <td>${escapeText(item.vendor)}</td>
+      <td>${escapeText(item.number)}</td>
+      <td>${Number(item.amount).toFixed(2)}</td>
+      <td><span class="status ${className}">${status}</span></td>
+      <td><button class="secondary" onclick="openInvoice('${item.id}')">Review</button></td>
+    </tr>`;
+  }).join("");
+}
+
+function escapeText(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;",
+    '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+function hasValidInvoiceIdentity(item) {
+  const vendor = (item.vendor || "").trim().replace(/\s+/g, " ");
+  const number = (item.number || "").trim().replace(/\s+/g, " ");
+
+  return vendor !== "" &&
+    number !== "" &&
+    !/^please verify vendor$/i.test(vendor) &&
+    !/^please verify number$/i.test(number);
+}
+
+
+ 
+document.getElementById("invoiceFile").addEventListener("change", async function(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const allowed = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
+  if (!allowed.includes(file.type)) {
+    alert("Please select a PDF or supported image.");
+    return;
+  }
+
+  let vendor = "Please verify vendor";
+  let invoiceNumber = "Please verify number";
+ let invoiceDate = "";
+let dueDate = "";
+let amount = 0;
+let subtotal = null;
+
+let message = "Manual verification required.";
+let extractedText = "";
+  if (file.type === "application/pdf") {
+    try {
+      const buffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({data: buffer}).promise;
+      let fullText = "";
+
+      for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+        const page = await pdf.getPage(pageNo);
+        const content = await page.getTextContent();
+
+const textByY = new Map();
+
+content.items.forEach(item => {
+  const text = item.str.trim();
+  if (!text) return;
+
+  const y = Math.round(item.transform[5]);
+
+  if (!textByY.has(y)) {
+    textByY.set(y, []);
+  }
+
+  textByY.get(y).push(text);
+});
+
+const pageText = [...textByY.entries()]
+  .sort((a, b) => b[0] - a[0])
+  .map(entry => entry[1].join(" "))
+  .join("\n");
+
+fullText += pageText + "\n";
+
+console.log("PDF TEXT:", JSON.stringify(fullText));
+      }
+      if (
+  !fullText.trim() ||
+ !/\b[A-Z]{2,}(?:[-/][A-Z0-9]+){1,}\b/i.test(fullText) ||
+  !/(grand\s*total|total\s*due|total\s*amount|amount\s*due|balance\s*due)/i.test(fullText)
+) {
+  console.log("PDF text incomplete. Starting OCR...");
+
+  let ocrText = "";
+
+  for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+    const page = await pdf.getPage(pageNo);
+    const viewport = page.getViewport({ scale: 4 });
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+
+    await page.render({
+      canvasContext: context,
+      viewport: viewport
+    }).promise;
+
+    const result = await Tesseract.recognize(
+  canvas,
+  "eng",
+  {
+    logger: m => console.log(m)
+  }
+);
+
+    ocrText += result.data.text + "\n";
+  }
+
+    fullText += "\n" + ocrText;
+
+  console.log("COMBINED PDF AND OCR TEXT:", fullText);
+  console.log("EXTRACTED TEXT LENGTH:", fullText.length);
+}
+
+const lines = fullText
+  .split(/\n/)
+  .map(x => x.trim())
+  .filter(Boolean);
+  extractedText = fullText;
+const vendorLabelMatch = fullText.match(
+  /(?:vendor|supplier|company)\s*(?:name)?\s*[:\-]\s*([^\n]+)/i
+);
+
+const supplierHeaderMatch = fullText.match(
+  /(?:supplier|vendor)\s+invoice\s*\n\s*([^\n]+)/i
+);
+
+const demoMatch = fullText.match(
+  /DEMO\s*-\s*(Sliced\s+Invoices)/i
+);
+
+if (vendorLabelMatch) {
+  vendor = vendorLabelMatch[1].trim();
+} else if (supplierHeaderMatch) {
+  vendor = supplierHeaderMatch[1].trim();
+} else if (demoMatch) {
+  vendor = "DEMO - " + demoMatch[1].trim();
+}
+const normalizedFullText = fullText.replace(/\s+/g, " ");
+
+const labelledNumberMatch = normalizedFullText.match(
+  /(?:invoice\s*(?:no|number|#)|inv\s*no|bill\s*(?:no|number|#))\s*[:#-]?\s*([A-Z0-9][A-Z0-9/-]*)/i
+);
+
+const genericNumberMatch = normalizedFullText.match(
+  /\b[A-Z]{2,}(?:[-/][A-Z0-9]+){1,}\b/i
+);
+
+if (labelledNumberMatch) {
+  invoiceNumber = labelledNumberMatch[1];
+} else if (genericNumberMatch) {
+  
+}
+
+     const normalizeDate = (value) => {
+  const parts = value.split(/[-/]/);
+  let year, month, day;
+
+  if (parts[0].length === 4) {
+    [year, month, day] = parts;
+  } else {
+    [day, month, year] = parts;
+  }
+
+  year = Number(year);
+  month = Number(month);
+  day = Number(day);
+
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) return "";
+
+  return `${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+};
+
+const dateMatch = fullText.match(
+  /invoice\s*date\s*[:\-]?\s*(\d{1,2}\s*[-/]\s*\d{1,2}\s*[-/]\s*\d{4}|\d{4}\s*[-/]\s*\d{1,2}\s*[-/]\s*\d{1,2}|\d{1,2}\s+[A-Za-z]+\s+\d{4}|[A-Za-z]+\s+\d{1,2},?\s+\d{4})/i
+);
+
+if (dateMatch) {
+  const value = dateMatch[1].replace(/\s+/g, " ").trim();
+  const parsed = new Date(value);
+
+  if (!isNaN(parsed.getTime())) {
+    invoiceDate = `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`;
+  } else {
+    invoiceDate = normalizeDate(value.replace(/\s/g, ""));
+  }
+}
+
+const dueMatch = fullText.match(
+  /due\s*date\s*[:\-]?\s*(\d{1,2}\s*[-/]\s*\d{1,2}\s*[-/]\s*\d{4}|\d{4}\s*[-/]\s*\d{1,2}\s*[-/]\s*\d{1,2}|\d{1,2}\s+[A-Za-z]+\s+\d{4}|[A-Za-z]+\s+\d{1,2},?\s+\d{4})/i
+);
+
+if (dueMatch) {
+  const value = dueMatch[1].replace(/\s+/g, " ").trim();
+  const parsed = new Date(value);
+
+  if (!isNaN(parsed.getTime())) {
+    dueDate = `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`;
+  } else {
+    dueDate = normalizeDate(value.replace(/\s/g, ""));
+  }
+}
+
+      const totalMatch = fullText.match(
+  /(?:grand\s*total|total\s*due|total\s*amount|amount\s*due|balance\s*due)\s*(?:\([A-Z]{3}\))?\s*[:\-]?\s*(?:Rs\.?|INR|₹|\$)?\s*([\d,]+(?:\.\d{1,2})?)/i
+);
+if (totalMatch) {
+  amount = Number(totalMatch[1].replace(/,/g, ""));
+} else {
+  message = "Invoice total not found. Please verify manually.";
+}
+
+      message = !fullText.trim()
+  ? "No readable text found. This may be a scanned PDF; manual review or OCR is required."
+  : !totalMatch
+    ? "Invoice amount not found. Please verify the amount manually."
+    : "PDF text read using PDF.js. Extracted fields are estimates; verify them against the original invoice.";
+    } catch (error) {
+      console.error("PDF reading error:", error);
+      message = "PDF could not be read. Please check the file and review it manually.";
+    }
+  } else {
+  try {
+    const result = await Tesseract.recognize(file, "eng");
+    const fullText = result.data.text;
+    extractedText = fullText;
+    console.log("IMAGE OCR TEXT:", fullText);
+
+   const labelledNumberMatch = fullText.match(
+  /(?:invoice\s*(?:no|number|#)|inv\s*no|bill\s*(?:no|number|#))\s*[:#-]?\s*([A-Z0-9][A-Z0-9/-]*)/i
+);
+
+const genericNumberMatch = fullText.match(
+  /\b[A-Z]{2,}(?:[-/][A-Z0-9]+){1,}\b/i
+);
+
+if (labelledNumberMatch) {
+  invoiceNumber = labelledNumberMatch[1];
+} else if (genericNumberMatch) {
+
+}
+
+    const vendorLabelMatch = fullText.match(
+  /(?:vendor|supplier|company)\s*(?:name)?\s*[:\-]\s*([^\n]+)/i
+);
+
+const supplierHeaderMatch = fullText.match(
+  /(?:supplier|vendor)\s+invoice\s*\n\s*([^\n]+)/i
+);
+
+const demoMatch = fullText.match(
+  /DEMO\s*-\s*(Sliced\s+Invoices)/i
+);
+
+if (vendorLabelMatch) {
+  vendor = vendorLabelMatch[1].trim();
+} else if (supplierHeaderMatch) {
+  vendor = supplierHeaderMatch[1].trim();
+} else if (demoMatch) {
+  vendor = "DEMO - " + demoMatch[1].trim();
+}
+
+    const datePattern = /(\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{4}[-/]\d{1,2}[-/]\d{1,2})/;
+
+    const invoiceDateMatch = fullText.match(
+  /invoice\s*date\s*[:\-]?\s*/i
+);
+
+if (invoiceDateMatch) {
+  const dateValue = fullText.slice(
+    invoiceDateMatch.index + invoiceDateMatch[0].length
+  ).match(datePattern);
+
+  if (dateValue) {
+    const parts = dateValue[1].split(/[-/]/);
+    let year, month, day;
+
+    if (parts[0].length === 4) {
+      [year, month, day] = parts.map(Number);
+    } else {
+      [day, month, year] = parts.map(Number);
+    }
+
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+
+    if (
+      parsed.getUTCFullYear() === year &&
+      parsed.getUTCMonth() === month - 1 &&
+      parsed.getUTCDate() === day
+    ) {
+      invoiceDate = `${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+    }
+  }
+}
+
+    const dueDateMatch = fullText.match(/due\s*date\s*[:\-]?\s*/i);
+
+if (dueDateMatch) {
+  const dateValue = fullText.slice(
+    dueDateMatch.index + dueDateMatch[0].length
+  ).match(datePattern);
+
+  if (dateValue) {
+    const parts = dateValue[1].split(/[-/]/);
+    let year, month, day;
+
+    if (parts[0].length === 4) {
+      [year, month, day] = parts.map(Number);
+    } else {
+      [day, month, year] = parts.map(Number);
+    }
+
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+
+    if (
+      parsed.getUTCFullYear() === year &&
+      parsed.getUTCMonth() === month - 1 &&
+      parsed.getUTCDate() === day
+    ) {
+      dueDate = `${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+    }
+  }
+}
+
+    const totalMatch = fullText.match(
+      /(?:grand\s*total|total\s*due|total\s*amount|amount\s*due|balance\s*due)\s*[:\-]?\s*(?:Rs\.?|INR|₹|\$)?\s*([\d,]+(?:\.\d{1,2})?)/i
+    );
+
+    if (totalMatch) {
+      amount = Number(totalMatch[1].replace(/,/g, ""));
+    }
+
+    message = totalMatch
+      ? "Image OCR completed. Please verify all extracted fields."
+      : "Image OCR completed, but invoice total was not found. Please verify manually.";
+  } catch (error) {
+    console.error("Image OCR error:", error);
+    message = "Image OCR failed. Please enter invoice details manually.";
+  }
+}
+const subtotalMatch = extractedText.match(
+  /(?:sub\s*total|subtotal)\s*[:\-]?\s*(?:USD|Rs\.?|INR|₹|\$)?\s*([\d,]+(?:\.\d{1,2})?)/i
+);
+
+if (subtotalMatch) {
+  subtotal = Number(subtotalMatch[1].replace(/,/g, ""));
+}
+let lineItems = [];
+
+function toInputDate(value) {
+  if (!value) return "";
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return value;
+  }
+
+ const match = value.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
+  if (match) {
+    return `${match[3]}-${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}`;
+  }
+
+  return "";
+}
+
+try {
+  if (extractedText.trim()) {  
+    console.log("SENDING TEXT TO GEMINI:", extractedText.length);
+    const response = await fetch("http://localhost:3000/api/extract", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ text: extractedText })
+    });
+
+    if (!response.ok) {
+      throw new Error(`Gemini request failed: ${response.status}`);
+    }
+
+    const aiInvoice = await response.json();
+    console.log("GEMINI RESPONSE:", aiInvoice);
+    vendor = aiInvoice.vendor || vendor;
+    invoiceNumber = aiInvoice.invoiceNumber || invoiceNumber;
+    invoiceDate = toInputDate(aiInvoice.invoiceDate) || invoiceDate;
+    dueDate = toInputDate(aiInvoice.dueDate) || dueDate;
+    amount = Number(aiInvoice.totalAmount) || amount;
+
+    lineItems = Array.isArray(aiInvoice.lineItems)
+      ? aiInvoice.lineItems
+      : [];
+
+    message = "Gemini AI extraction completed. Please verify all fields.";
+  }
+} catch (error) {
+  console.error("Gemini extraction error:", error);
+  message = "OCR extraction completed; Gemini AI was unavailable. Please verify fields manually.";
+}
+
+  const record = {
+  id: String(Date.now()) + Math.random().toString(16).slice(2),
+  fileName: file.name,
+  vendor,
+  number: invoiceNumber,
+  date: invoiceDate,
+  dueDate,
+  amount,  
+  subtotal,
+  lineItems,
+  message,
+  status: "Needs review"
+};
+
+    invoices.unshift(record);
+
+  if (!saveData()) {
+    invoices.shift();
+    event.target.value = "";
+    return;
+  }
+
+  render();
+  openInvoice(record.id);
+
+  
+  document.getElementById("uploadMessage").textContent = message;
+  event.target.value = "";
+});
+
+
+function openInvoice(id) {
+  selectedId = id;
+  const item = invoices.find(x => x.id === id);
+  if (!item) return;
+
+console.log("SELECTED INVOICE:", item);
+
+const duplicate = hasValidInvoiceIdentity(item) &&
+    invoices.some(other =>
+      other.id !== item.id &&
+      other.status !== "Rejected" &&
+      hasValidInvoiceIdentity(other) &&
+      other.vendor.trim().replace(/\s+/g, " ").toLowerCase() ===
+      item.vendor.trim().replace(/\s+/g, " ").toLowerCase() &&
+      other.number.trim().replace(/\s+/g, " ").toLowerCase() ===
+      item.number.trim().replace(/\s+/g, " ").toLowerCase()
+    );
+
+  document.getElementById("details").style.display = "block";
+  document.getElementById("vendor").value = item.vendor;
+  document.getElementById("number").value = item.number;
+  document.getElementById("date").value = item.date;
+  document.getElementById("dueDate").value = item.dueDate;
+  document.getElementById("amount").value = item.amount;
+  const lineItems = item.lineItems || [];
+const container = document.getElementById("lineItemsContainer");
+
+if (lineItems.length > 0) {
+  container.innerHTML = `
+    <table style="width:100%; border-collapse:collapse;">
+      <tr>
+        <th>Description</th>
+        <th>Quantity</th>
+        <th>Unit Price</th>
+        <th>Amount</th>
+      </tr>
+      ${lineItems.map(line => `
+        <tr>
+          <td>${escapeText(String(line.description || ""))}</td>
+          <td>${Number(line.quantity) || 0}</td>
+          <td>${Number(line.unitPrice) || 0}</td>
+          <td>${Number(line.amount) || 0}</td>
+        </tr>
+      `).join("")}
+    </table>
+  `;
+} else {
+  container.textContent = "No line items extracted yet.";
+}
+ const warnings = [];
+ const itemsTotal = (item.lineItems || []).reduce(
+  (sum, line) => sum + (Number(line.amount) || 0),
+  0
+);
+
+if (
+  item.subtotal !== null &&
+  item.subtotal !== undefined &&
+  Math.abs(itemsTotal - item.subtotal) > 0.01
+) {
+  warnings.push(
+    `Line items total (${itemsTotal.toFixed(2)}) does not match subtotal (${item.subtotal.toFixed(2)}). Please review.`
+  );
+}
+if (duplicate) {
+  warnings.push("Possible duplicate detected. Compare this invoice with the matching record before taking action.");
+}
+
+if (Number(item.amount) <= 0) {
+  warnings.push("Invoice amount not found or is zero. Please verify the amount manually.");
+}
+
+document.getElementById("reviewNote").textContent =
+  warnings.length > 0
+    ? warnings.join(" ")
+    : item.message || "Please verify all extracted fields against the original invoice.";
+
+  document.getElementById("details").scrollIntoView({behavior:"smooth"});
+}
+function saveInvoice() {
+  const item = invoices.find(x => x.id === selectedId);
+  if (!item) return;
+
+  if (item.status === "Approved" || item.status === "Rejected") {
+    alert("This invoice is already finalized and cannot be edited.");
+    return;
+  }
+
+    const previousItem = { ...item };
+
+  item.vendor = document.getElementById("vendor").value.trim();
+  item.number = document.getElementById("number").value.trim();
+  item.date = document.getElementById("date").value;
+  item.dueDate = document.getElementById("dueDate").value;
+  item.amount = Number(document.getElementById("amount").value) || 0;
+
+  if (!saveData()) {
+    Object.assign(item, previousItem);
+    return;
+  }
+  render();
+  alert("Changes saved successfully.");
+}
+
+function approveInvoice() {
+  const item = invoices.find(x => x.id === selectedId);
+  if (!item) return;
+
+  if (item.status === "Rejected" || item.status === "Approved") {
+    alert("This invoice is already finalized and cannot be approved again.");
+    return;
+  }
+
+  const previousItem = { ...item };
+
+  const candidate = {
+    ...item,
+    vendor: document.getElementById("vendor").value.trim(),
+    number: document.getElementById("number").value.trim(),
+    date: document.getElementById("date").value,
+    dueDate: document.getElementById("dueDate").value,
+    amount: Number(document.getElementById("amount").value) || 0
+  };
+
+  if (
+    !hasValidInvoiceIdentity(candidate) ||
+    !Number.isFinite(candidate.amount) ||
+    candidate.amount <= 0 ||
+    !candidate.date ||
+    !candidate.dueDate
+  ) {
+    alert("Please complete all invoice details before approval.");
+    return;
+  }
+
+  if (candidate.dueDate < candidate.date) {
+    alert("Due date cannot be earlier than invoice date.");
+    return;
+  }
+
+  const duplicate = invoices.some(other =>
+    other.id !== item.id &&
+    other.status !== "Rejected" &&
+    hasValidInvoiceIdentity(other) &&
+    other.vendor.trim().replace(/\s+/g, " ").toLowerCase() ===
+    candidate.vendor.trim().replace(/\s+/g, " ").toLowerCase() &&
+    other.number.trim().replace(/\s+/g, " ").toLowerCase() ===
+    candidate.number.trim().replace(/\s+/g, " ").toLowerCase()
+  );
+
+  if (duplicate) {
+    alert("Approval blocked: a possible duplicate exists. Check the matching invoice first.");
+    return;
+  }
+
+  Object.assign(item, candidate);
+  item.status = "Approved";
+
+  if (!saveData()) {
+    Object.assign(item, previousItem);
+    render();
+    return;
+  }
+
+  render();
+  alert("Invoice marked as approved in this demo.");
+}
+
+ function rejectInvoice() {
+  const item = invoices.find(x => x.id === selectedId);
+  if (!item) return;
+
+   if (item.status === "Approved" || item.status === "Rejected") {
+    alert("This invoice is already finalized.");
+    return;
+  }
+
+    const previousStatus = item.status;
+  item.status = "Rejected";
+
+  if (!saveData()) {
+    item.status = previousStatus;
+    return;
+  }
+
+  render();
+  alert("Invoice marked as rejected in this demo.");
+}
+function clearAllInvoices() {
+  if (!confirm("Are you sure you want to delete all invoices?")) {
+    return;
+  }
+
+   const previousInvoices = invoices;
+  invoices = [];
+
+  if (!saveData()) {
+    invoices = previousInvoices;
+    render();
+    return;
+  }
+
+  selectedId = null;
+
+  document.getElementById("details").style.display = "none";
+  document.getElementById("uploadMessage").textContent = "";
+
+  render();
+
+  alert("All invoices cleared successfully!");
+}
+
+render();
+</script>
+</body>
+</html>

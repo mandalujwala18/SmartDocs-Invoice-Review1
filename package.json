@@ -1,0 +1,12 @@
+{
+  "name": "smartdocs",
+  "version": "1.0.0",
+  "description": "City council clerks receive supplier invoices in different formats. Manually checking every invoice takes time and can lead to errors, duplicate payments and incorrect records.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

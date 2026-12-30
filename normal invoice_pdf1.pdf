@@ -1,0 +1,36 @@
+
+
+
+Total invoices
+1
+Needs review
+1
+Approved
+0
+Upload supplier invoice
+Select an invoice PDF or image from your computer.
+
+Choose invoice
+Supported: PDF, PNG, JPG, JPEG and WEBP
+
+No readable text found. This may be a scanned PDF; manual review or OCR is required.
+
+Invoice records
+Clear All Invoices
+File	Vendor	Invoice number	Amount	Status	Action
+normal invoice_pdf1.pdf	Please verify vendor	Please verify number	0.00	Needs review	Review
+Invoice details and human review
+Vendor name
+Please verify vendor
+Invoice number
+Please verify number
+Invoice date
+dd-mm-yyyy
+Due date
+dd-mm-yyyy
+Total amount
+0
+No readable text found. This may be a scanned PDF; manual review or OCR is required.
+Approve invoice
+Save changes
+Reject invoice
